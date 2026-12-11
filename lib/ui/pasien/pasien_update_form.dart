@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
-
 import '../../model/pasien.dart';
-import '../../widget/clinic_page_header.dart';
+import '../../service/pasien_service.dart';
+import '../../widget/clinic_components.dart';
 
 class PasienUpdateForm extends StatefulWidget {
-  const PasienUpdateForm({super.key, required this.pasien});
-
-  final Pasien pasien;
-
+  final Pasien data;
+  const PasienUpdateForm({super.key, required this.data});
   @override
-  State<PasienUpdateForm> createState() => _UpdateFormState();
+  State<PasienUpdateForm> createState() => _PasienUpdateFormState();
 }
 
-class _UpdateFormState extends State<PasienUpdateForm> {
+class _PasienUpdateFormState extends State<PasienUpdateForm> {
   final _formKey = GlobalKey<FormState>();
   final _nomorRmCtrl = TextEditingController();
   final _namaCtrl = TextEditingController();
@@ -23,11 +21,11 @@ class _UpdateFormState extends State<PasienUpdateForm> {
   @override
   void initState() {
     super.initState();
-    _nomorRmCtrl.text = widget.pasien.nomorRm;
-    _namaCtrl.text = widget.pasien.nama;
-    _tanggalLahirCtrl.text = widget.pasien.tanggalLahir;
-    _nomorTeleponCtrl.text = widget.pasien.nomorTelepon;
-    _alamatCtrl.text = widget.pasien.alamat;
+    _nomorRmCtrl.text = widget.data.nomorRm;
+    _namaCtrl.text = widget.data.nama;
+    _tanggalLahirCtrl.text = widget.data.tanggalLahir;
+    _nomorTeleponCtrl.text = widget.data.nomorTelepon;
+    _alamatCtrl.text = widget.data.alamat;
   }
 
   @override
@@ -40,56 +38,73 @@ class _UpdateFormState extends State<PasienUpdateForm> {
     super.dispose();
   }
 
+  Future<void> _simpan() async {
+    if (!_formKey.currentState!.validate()) return;
+    try {
+      final data = Pasien(
+          nomorRm: _nomorRmCtrl.text.trim(),
+          nama: _namaCtrl.text.trim(),
+          tanggalLahir: _tanggalLahirCtrl.text.trim(),
+          nomorTelepon: _nomorTeleponCtrl.text.trim(),
+          alamat: _alamatCtrl.text.trim());
+      await PasienService().ubah(data, widget.data.id.toString());
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal menyimpan data: $e')),
+      );
+    }
+  }
+
+  Widget _field(String label, TextEditingController controller,
+      {bool password = false}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: TextFormField(
+        controller: controller,
+        obscureText: password,
+        decoration: InputDecoration(labelText: label),
+        validator: (value) =>
+            value == null || value.trim().isEmpty ? '$label wajib diisi' : null,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Ubah pasien')),
+      appBar: AppBar(title: const Text('Ubah Data Pasien')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
+            constraints: const BoxConstraints(maxWidth: 620),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const ClinicPageHeader(
-                  section: 'Rekam medis',
-                  title: 'Ubah pasien',
-                  description:
-                      'Perbarui informasi pasien yang sudah terdaftar.',
-                  icon: Icons.people_outline,
-                  accentColor: Color(0xFF5977A2),
+                const ClinicSectionIntro(
+                  title: 'Perbarui data pasien',
+                  subtitle: 'Pastikan informasi pasien sudah sesuai.',
                 ),
-                const SizedBox(height: 20),
-                Form(
-                  key: _formKey,
-                  child: ClinicFormCard(
+                const SizedBox(height: 18),
+                ClinicSurface(
+                  child: Form(
+                    key: _formKey,
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _field('Nomor RM', _nomorRmCtrl),
                         _field('Nama', _namaCtrl),
                         _field('Tanggal Lahir (YYYY-MM-DD)', _tanggalLahirCtrl),
                         _field('Nomor Telepon', _nomorTeleponCtrl),
-                        _field('Alamat', _alamatCtrl, maxLines: 3),
-                        const SizedBox(height: 4),
-                        ElevatedButton.icon(
-                          onPressed: () {
-                            if (!_formKey.currentState!.validate()) return;
-                            Navigator.pop(
-                              context,
-                              Pasien(
-                                id: widget.pasien.id,
-                                nomorRm: _nomorRmCtrl.text.trim(),
-                                nama: _namaCtrl.text.trim(),
-                                tanggalLahir: _tanggalLahirCtrl.text.trim(),
-                                nomorTelepon: _nomorTeleponCtrl.text.trim(),
-                                alamat: _alamatCtrl.text.trim(),
-                              ),
-                            );
-                          },
-                          icon: const Icon(Icons.check_rounded),
-                          label: const Text('Simpan perubahan'),
+                        _field('Alamat', _alamatCtrl),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed: _simpan,
+                            child: const Text('Simpan perubahan'),
+                          ),
                         ),
                       ],
                     ),
@@ -99,23 +114,6 @@ class _UpdateFormState extends State<PasienUpdateForm> {
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _field(
-    String label,
-    TextEditingController controller, {
-    int maxLines = 1,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: TextFormField(
-        controller: controller,
-        maxLines: maxLines,
-        decoration: InputDecoration(labelText: label),
-        validator: (value) =>
-            value == null || value.trim().isEmpty ? '$label wajib diisi' : null,
       ),
     );
   }

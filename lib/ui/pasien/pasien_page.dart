@@ -1,124 +1,106 @@
 import 'package:flutter/material.dart';
-import 'package:klinik_app/widget/sidebar.dart';
-import 'package:klinik_app/widget/clinic_page_header.dart';
-
 import '../../model/pasien.dart';
+import '../../service/pasien_service.dart';
+import '../../widget/clinic_components.dart';
+import '../../widget/sidebar.dart';
 import 'pasien_form.dart';
 import 'pasien_item.dart';
 
 class PasienPage extends StatefulWidget {
   const PasienPage({super.key});
-
   @override
-  State<PasienPage> createState() => _PageState();
+  State<PasienPage> createState() => _PasienPageState();
 }
 
-class _PageState extends State<PasienPage> {
-  final List<Pasien> _data = [
-    Pasien(
-      id: '1',
-      nomorRm: 'RM-0001',
-      nama: 'Andi Wijaya',
-      tanggalLahir: '1995-05-05',
-      nomorTelepon: '082111222333',
-      alamat: 'Jl. Merdeka No. 10',
-    ),
-    Pasien(
-      id: '2',
-      nomorRm: 'RM-0002',
-      nama: 'Dewi Lestari',
-      tanggalLahir: '2000-10-10',
-      nomorTelepon: '082444555666',
-      alamat: 'Jl. Sudirman No. 5',
-    ),
-  ];
-  final _searchController = TextEditingController();
-  String _query = '';
+class _PasienPageState extends State<PasienPage> {
+  late Future<List<Pasien>> _data;
 
   @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    _muatData();
   }
 
-  void _ubah(Pasien pasien) {
-    setState(() {
-      final index = _data.indexWhere((item) => item.id == pasien.id);
-      if (index != -1) _data[index] = pasien;
-    });
+  void _muatData() {
+    _data = PasienService().listData();
   }
 
-  Future<void> _tambahPasien() async {
-    final pasien = await Navigator.push<Pasien>(
+  Future<void> _tambahData() async {
+    final hasil = await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const PasienForm()),
     );
-    if (pasien != null) setState(() => _data.add(pasien));
+    if (hasil == true) setState(_muatData);
   }
 
   @override
   Widget build(BuildContext context) {
-    final filteredData = _data.where((pasien) {
-      return pasien.nama.toLowerCase().contains(_query) ||
-          pasien.nomorRm.toLowerCase().contains(_query);
-    }).toList();
-
     return Scaffold(
       drawer: const Sidebar(),
-      appBar: AppBar(title: const Text('Pasien')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _tambahPasien,
-        icon: const Icon(Icons.add),
-        label: const Text('Tambah pasien'),
+      appBar: AppBar(
+        title: const Text('Data Pasien'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: IconButton.filledTonal(
+              tooltip: 'Tambah pasien',
+              onPressed: _tambahData,
+              icon: const Icon(Icons.add_rounded),
+            ),
+          ),
+        ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
-        children: [
-          ClinicPageHeader(
-            section: 'Rekam medis',
-            title: 'Data Pasien',
-            description: 'Temukan dan perbarui informasi pasien klinik.',
-            icon: Icons.people_outline,
-            accentColor: const Color(0xFF5977A2),
-            metric: 'Jumlah pasien: ${_data.length}',
-          ),
-          const SizedBox(height: 20),
-          TextField(
-            controller: _searchController,
-            onChanged: (value) =>
-                setState(() => _query = value.trim().toLowerCase()),
-            decoration: const InputDecoration(
-              labelText: 'Cari nama atau nomor RM',
-              prefixIcon: Icon(Icons.search),
-              fillColor: Colors.white,
-              filled: true,
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const ClinicSectionIntro(
+              title: 'Direktori pasien',
+              subtitle: 'Informasi pasien terdaftar di klinik.',
             ),
-          ),
-          const SizedBox(height: 22),
-          Text(
-            'Daftar pasien',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: const Color(0xFF183B3A),
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (filteredData.isEmpty)
-            const ClinicEmptyState(message: 'Data pasien tidak ditemukan')
-          else
-            ...filteredData.map(
-              (pasien) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: PasienItem(
-                  pasien: pasien,
-                  onUbah: _ubah,
-                  onHapus: (pasien) => setState(
-                    () => _data.removeWhere((item) => item.id == pasien.id),
-                  ),
-                ),
+            const SizedBox(height: 17),
+            Expanded(
+              child: FutureBuilder<List<Pasien>>(
+                future: _data,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return ClinicStatePanel(
+                      icon: Icons.cloud_off_outlined,
+                      title: 'Data belum dapat dimuat',
+                      message: 'Gagal memuat data: ${snapshot.error}',
+                    );
+                  }
+                  if (snapshot.connectionState != ConnectionState.done) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                    return const ClinicStatePanel(
+                      icon: Icons.person_search_outlined,
+                      title: 'Belum ada pasien',
+                      message:
+                          'Data pasien yang ditambahkan akan muncul di sini.',
+                    );
+                  }
+                  return RefreshIndicator(
+                    onRefresh: () async {
+                      setState(_muatData);
+                      await _data;
+                    },
+                    child: ListView.builder(
+                      padding: const EdgeInsets.only(top: 2, bottom: 20),
+                      itemCount: snapshot.data!.length,
+                      itemBuilder: (context, index) => PasienItem(
+                        data: snapshot.data![index],
+                        onChanged: () => setState(_muatData),
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }

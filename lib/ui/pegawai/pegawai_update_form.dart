@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
-
 import '../../model/pegawai.dart';
-import '../../widget/clinic_page_header.dart';
+import '../../service/pegawai_service.dart';
+import '../../widget/clinic_components.dart';
 
 class PegawaiUpdateForm extends StatefulWidget {
-  const PegawaiUpdateForm({super.key, required this.pegawai});
-
-  final Pegawai pegawai;
-
+  final Pegawai data;
+  const PegawaiUpdateForm({super.key, required this.data});
   @override
-  State<PegawaiUpdateForm> createState() => _UpdateFormState();
+  State<PegawaiUpdateForm> createState() => _PegawaiUpdateFormState();
 }
 
-class _UpdateFormState extends State<PegawaiUpdateForm> {
+class _PegawaiUpdateFormState extends State<PegawaiUpdateForm> {
   final _formKey = GlobalKey<FormState>();
   final _nipCtrl = TextEditingController();
   final _namaCtrl = TextEditingController();
@@ -24,12 +22,12 @@ class _UpdateFormState extends State<PegawaiUpdateForm> {
   @override
   void initState() {
     super.initState();
-    _nipCtrl.text = widget.pegawai.nip;
-    _namaCtrl.text = widget.pegawai.nama;
-    _tanggalLahirCtrl.text = widget.pegawai.tanggalLahir;
-    _nomorTeleponCtrl.text = widget.pegawai.nomorTelepon;
-    _emailCtrl.text = widget.pegawai.email;
-    _passwordCtrl.text = widget.pegawai.password;
+    _nipCtrl.text = widget.data.nip;
+    _namaCtrl.text = widget.data.nama;
+    _tanggalLahirCtrl.text = widget.data.tanggalLahir;
+    _nomorTeleponCtrl.text = widget.data.nomorTelepon;
+    _emailCtrl.text = widget.data.email;
+    _passwordCtrl.text = widget.data.password;
   }
 
   @override
@@ -43,70 +41,75 @@ class _UpdateFormState extends State<PegawaiUpdateForm> {
     super.dispose();
   }
 
+  Future<void> _simpan() async {
+    if (!_formKey.currentState!.validate()) return;
+    try {
+      final data = Pegawai(
+          nip: _nipCtrl.text.trim(),
+          nama: _namaCtrl.text.trim(),
+          tanggalLahir: _tanggalLahirCtrl.text.trim(),
+          nomorTelepon: _nomorTeleponCtrl.text.trim(),
+          email: _emailCtrl.text.trim(),
+          password: _passwordCtrl.text.trim());
+      await PegawaiService().ubah(data, widget.data.id.toString());
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal menyimpan data: $e')),
+      );
+    }
+  }
+
+  Widget _field(String label, TextEditingController controller,
+      {bool password = false}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: TextFormField(
+        controller: controller,
+        obscureText: password,
+        decoration: InputDecoration(labelText: label),
+        validator: (value) =>
+            value == null || value.trim().isEmpty ? '$label wajib diisi' : null,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Ubah pegawai')),
+      appBar: AppBar(title: const Text('Ubah Data Pegawai')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
+            constraints: const BoxConstraints(maxWidth: 620),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const ClinicPageHeader(
-                  section: 'Tim klinik',
-                  title: 'Ubah pegawai',
-                  description: 'Perbarui data pegawai yang sudah terdaftar.',
-                  icon: Icons.badge_outlined,
-                  accentColor: Color(0xFFB2783F),
+                const ClinicSectionIntro(
+                  title: 'Perbarui data pegawai',
+                  subtitle: 'Pastikan informasi pegawai sudah sesuai.',
                 ),
-                const SizedBox(height: 20),
-                Form(
-                  key: _formKey,
-                  child: ClinicFormCard(
+                const SizedBox(height: 18),
+                ClinicSurface(
+                  child: Form(
+                    key: _formKey,
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _field(
-                          'NIP',
-                          _nipCtrl,
-                          keyboardType: TextInputType.number,
-                        ),
+                        _field('NIP', _nipCtrl),
                         _field('Nama', _namaCtrl),
                         _field('Tanggal Lahir (YYYY-MM-DD)', _tanggalLahirCtrl),
-                        _field(
-                          'Nomor Telepon',
-                          _nomorTeleponCtrl,
-                          keyboardType: TextInputType.phone,
-                        ),
-                        _field(
-                          'Email',
-                          _emailCtrl,
-                          keyboardType: TextInputType.emailAddress,
-                          validator: _validateEmail,
-                        ),
-                        _field('Kata sandi', _passwordCtrl, obscureText: true),
-                        const SizedBox(height: 4),
-                        ElevatedButton.icon(
-                          onPressed: () {
-                            if (!_formKey.currentState!.validate()) return;
-                            Navigator.pop(
-                              context,
-                              Pegawai(
-                                id: widget.pegawai.id,
-                                nip: _nipCtrl.text.trim(),
-                                nama: _namaCtrl.text.trim(),
-                                tanggalLahir: _tanggalLahirCtrl.text.trim(),
-                                nomorTelepon: _nomorTeleponCtrl.text.trim(),
-                                email: _emailCtrl.text.trim(),
-                                password: _passwordCtrl.text,
-                              ),
-                            );
-                          },
-                          icon: const Icon(Icons.check_rounded),
-                          label: const Text('Simpan perubahan'),
+                        _field('Nomor Telepon', _nomorTeleponCtrl),
+                        _field('Email', _emailCtrl),
+                        _field('Password', _passwordCtrl, password: true),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed: _simpan,
+                            child: const Text('Simpan perubahan'),
+                          ),
                         ),
                       ],
                     ),
@@ -118,36 +121,5 @@ class _UpdateFormState extends State<PegawaiUpdateForm> {
         ),
       ),
     );
-  }
-
-  Widget _field(
-    String label,
-    TextEditingController controller, {
-    TextInputType? keyboardType,
-    bool obscureText = false,
-    String? Function(String?)? validator,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: TextFormField(
-        controller: controller,
-        keyboardType: keyboardType,
-        obscureText: obscureText,
-        decoration: InputDecoration(labelText: label),
-        validator:
-            validator ??
-            (value) => value == null || value.trim().isEmpty
-                ? '$label wajib diisi'
-                : null,
-      ),
-    );
-  }
-
-  String? _validateEmail(String? value) {
-    if (value == null || value.trim().isEmpty) return 'Email wajib diisi';
-    if (!value.contains('@') || !value.contains('.')) {
-      return 'Masukkan alamat email yang valid';
-    }
-    return null;
   }
 }
